@@ -1,0 +1,8 @@
+{
+  "name": "maxx-fitness-admin",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-29",
+  "vars": {
+    "MAXX_API_ORIGIN": "https://maxx-fitness-web.pages.dev"
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="10" fill="#090A0C"/>
+  <g transform="translate(9 13) scale(.14) translate(-104 -70)">
+  <path fill="#F5F6F8" d="
+    M108 76 363 346H330L130 134V288L188 225 204 242 108 346Z
+    M428 74V346L331 243 347 226 406 287V132L285 265 267 247Z
+    M171 74H205L257 130 241 147Z
+    M334 74H367L236 213 219 195Z
+    M284 157 318 194 302 212 268 176Z
+    M238 278 254 295 208 346H175Z"/>
+  </g>
+</svg>
