@@ -1,4 +1,4 @@
-const base = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8788/api/v1' : '/api/v1')).replace(/\/$/, '')
+const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -6,7 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: { method?: 'POST' | 'PATCH'; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, options: { method?: 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {}): Promise<T> {
   const binary = options.body instanceof Blob ? options.body : undefined
   let response: Response
   try {
@@ -22,7 +22,7 @@ export async function api<T>(path: string, options: { method?: 'POST' | 'PATCH';
 
   const result = await response.json().catch(() => null) as (T & { error?: { code: string; message: string } }) | null
   if (!response.ok || !result) {
-    if (path.startsWith('/admin/') && (response.status === 401 || response.status === 403)) {
+    if (path.startsWith('/admin/') && (response.status === 401 || result?.error?.code === 'FORBIDDEN')) {
       window.dispatchEvent(new CustomEvent('staff-session-error', { detail: response.status }))
     }
     throw new ApiError(response.status, result?.error?.code ?? 'API_UNAVAILABLE',

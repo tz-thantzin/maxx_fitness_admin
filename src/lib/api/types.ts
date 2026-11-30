@@ -33,8 +33,8 @@ export interface Settings {
 
 export interface User {
   id: string
-  email: string
-  role: 'member' | 'staff' | 'admin'
+  username?: string
+  role: 'member' | StaffRole
 }
 
 export interface StaffTrainer extends Trainer {
@@ -54,6 +54,10 @@ export interface BookingDetails {
   member: { id: string; member_id: string | null; name: string | null; email: string | null; phone: string | null }
 }
 
+export type StaffBooking = Booking & {
+  member?: Pick<MemberRecord, 'member_id' | 'name' | 'email' | 'phone'> | null
+}
+
 export interface MemberRecord {
   id: string
   member_id: string
@@ -64,7 +68,14 @@ export interface MemberRecord {
   expires_on: string | null
   pt_sessions_remaining: number | null
   activated_at: string | null
+  temporary_password_expires_at: string | null
   version: number
 }
 
-export type MemberInput = Omit<MemberRecord, 'id' | 'member_id' | 'activated_at' | 'version'> & { version?: number }
+export type MemberInput = Omit<MemberRecord, 'id' | 'member_id' | 'activated_at' | 'temporary_password_expires_at' | 'version'> & { version?: number }
+
+export interface MemberCredentials { member_id: string; temporary_password: string }
+export interface MemberSaveResult { member: MemberRecord; temporary_password?: string }
+
+export type StaffRole = 'owner' | 'admin' | 'manager' | 'staff'
+export interface StaffAccount { id: string; username: string; role: StaffRole }

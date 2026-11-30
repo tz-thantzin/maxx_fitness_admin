@@ -1,16 +1,16 @@
 import { useLocale } from '../../locales/locale'
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ClipboardCopy, Plus } from 'lucide-react'
+import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { ApiError, messageOf } from '../../lib/api/client'
 import { staffApi } from '../../lib/api/staff'
-import type { MemberRecord } from '../../lib/api/types'
-import { LoadError, Modal, Notice, Status } from '../../lib/ui'
+import type { MemberCredentials, MemberRecord, MemberSaveResult } from '../../lib/api/types'
+import { IconAction, LoadError, Modal, Notice, SignInDetailsDialog, Status } from '../../lib/ui'
 import { useResource } from '../../lib/useResource'
 import { today, useYangonLabels } from '../../lib/yangon'
 
 function MemberEditor({ member, onClose, onSaved, refresh }: {
-  member: MemberRecord | null; onClose: () => void; onSaved: (member: MemberRecord) => void; refresh: () => void
+  member: MemberRecord | null; onClose: () => void; onSaved: (result: MemberSaveResult) => void; refresh: () => void
 }) {
   const { t } = useLocale()
   const [busy, setBusy] = useState(false)
@@ -23,7 +23,7 @@ function MemberEditor({ member, onClose, onSaved, refresh }: {
     const email = String(fields.get('email')).trim()
     const phone = String(fields.get('phone')).trim()
     if (!email && !phone) {
-      setError(t('Enter an email address or phone number to receive activation and reset codes.'))
+      setError(t('Enter at least one email address or phone number.'))
       return
     }
     setBusy(true)
@@ -54,7 +54,7 @@ function MemberEditor({ member, onClose, onSaved, refresh }: {
         <label>{t('Email')} <input name="email" type="email" maxLength={254} defaultValue={member?.email ?? ''} /></label>
         <label>{t('Phone')} <input name="phone" type="tel" maxLength={35} defaultValue={member?.phone ?? ''} placeholder={t('09 or +95')} /></label>
       </div>
-      <p className="muted">{t('Enter at least one contact for account codes.')}</p>
+
       <div className="form-pair">
         <label>{t('Membership status')} <select name="membership_status" defaultValue={member?.membership_status ?? 'active'}>
           <option value="active">{t('Active')}</option><option value="inactive">{t('Inactive')}</option><option value="suspended">{t('Suspended')}</option>
@@ -71,7 +71,7 @@ function MemberEditor({ member, onClose, onSaved, refresh }: {
   </Modal>
 }
 
-export function Members() {
+export function Members({ canDelete }: { canDelete: boolean }) {
   const { t } = useLocale()
   const { dayLabel, number } = useYangonLabels()
   const [filter, setFilter] = useState('')
@@ -79,7 +79,13 @@ export function Members() {
   const load = useCallback(() => staffApi.members(filter, page), [filter, page])
   const source = useResource(load)
   const [editing, setEditing] = useState<MemberRecord | null>()
-  const [enrolled, setEnrolled] = useState<MemberRecord>()
+  const [credentials, setCredentials] = useState<MemberCredentials>()
+  const [resetting, setResetting] = useState<MemberRecord>()
+  const [resetError, setResetError] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
+  const [deleting, setDeleting] = useState<MemberRecord>()
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [message, setMessage] = useState('')
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -89,28 +95,47 @@ export function Members() {
     setPage(1)
   }
 
-  async function copy(id: string) {
+  async function resetPassword() {
+    if (!resetting || resetBusy) return
+    setResetBusy(true)
+    setResetError('')
     try {
-      await navigator.clipboard.writeText(id)
-      setMessage(t('Copied {id}.', { id }))
-    } catch {
-      setMessage(t('Copy this Member ID to share with the member. {id}', { id }))
+      const result = await staffApi.resetMemberPassword(resetting.id)
+      setResetting(undefined)
+      setCredentials(result)
+      source.reload()
+    } catch (failure) {
+      setResetError(messageOf(failure))
+    } finally {
+      setResetBusy(false)
+    }
+  }
+
+  async function deleteMember() {
+    if (!deleting || deleteBusy) return
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await staffApi.deleteMember(deleting.id)
+      setMessage(t('{id} was deleted.', { id: deleting.member_id }))
+      setDeleting(undefined)
+      if (!filter && source.data?.members.length === 1 && page > 1) setPage(page - 1)
+      source.reload()
+    } catch (failure) {
+      setDeleteError(messageOf(failure))
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
   return <>
     <div className="page-heading"><div><h1>{t('Members')}</h1><p>{t('Issue Member IDs and manage PT eligibility.')}</p></div>
-      <button className="button primary" onClick={() => { setMessage(''); setEnrolled(undefined); setEditing(null) }}><Plus size={17} /> {t('Enroll member')}</button>
+      <button className="button primary" onClick={() => { setMessage(''); setCredentials(undefined); setEditing(null) }}><Plus size={17} /> {t('Enroll member')}</button>
     </div>
     <form className="filters member-search" onSubmit={search}>
       <label>{t('Member ID')} <input name="member_id" placeholder="MAXX-000123" autoCapitalize="characters" maxLength={24} /></label>
       <button className="button" type="submit">{t('Search members')}</button>
     </form>
-    {enrolled && <aside className="notice">
-      <strong>{enrolled.name} · {enrolled.member_id}</strong>
-      <p>{t('Pending activation. Share this Member ID so the member can set their password.')}</p>
-      <button className="text-link" onClick={() => copy(enrolled.member_id)}><ClipboardCopy size={16} /> {t('Copy Member ID')}</button>
-    </aside>}
     {message && <Notice>{message}</Notice>}
     {source.loading && <Notice>{t('Loading members…')}</Notice>}
     {source.error && <LoadError error={source.error} retry={source.reload} />}
@@ -119,11 +144,23 @@ export function Members() {
       <thead><tr><th>{t('Member')}</th><th>{t('Account')}</th><th>{t('Membership')}</th><th>{t('Expires')}</th><th>{t('PT sessions')}</th><th><span className="sr-only">{t('Actions')}</span></th></tr></thead>
       <tbody>{source.data.members.map((member) => <tr key={member.id}>
         <th scope="row"><span>{member.name}</span><span className="member-id">{member.member_id}</span></th>
-        <td data-label={t('Account')}><Status>{member.activated_at ? 'Activated' : 'Pending activation'}</Status></td>
+        <td data-label={t('Account')}><Status>{member.activated_at ? member.temporary_password_expires_at ? 'Password change required' : 'Activated' : 'Pending activation'}</Status></td>
         <td data-label={t('Membership')}><Status>{member.expires_on && member.expires_on < today() ? 'Expired' : member.membership_status}</Status></td>
         <td data-label={t('Expires')}>{member.expires_on ? dayLabel(member.expires_on) : '—'}</td>
         <td data-label={t('PT sessions')}>{member.pt_sessions_remaining === null ? t('No limit') : number(member.pt_sessions_remaining)}</td>
-        <td><button className="text-link" aria-label={t('Edit {name}', { name: member.name })} onClick={() => { setMessage(''); setEditing(member) }}>{t('Edit')}</button></td>
+        <td><div className="row-actions">
+          <IconAction icon={Pencil} label={t('Edit {name}', { name: member.name })} onClick={() => { setMessage(''); setEditing(member) }} />
+          <IconAction icon={KeyRound} label={t('Reset password for {id}', { id: member.member_id })} onClick={() => {
+            setMessage('')
+            setResetting(member)
+            setResetError('')
+          }} />
+          {canDelete && <IconAction icon={Trash2} label={t('Delete {id}', { id: member.member_id })} onClick={() => {
+            setDeleting(member)
+            setDeleteError('')
+            setMessage('')
+          }} />}
+        </div></td>
       </tr>)}</tbody>
     </table></div>}
     {(page > 1 || source.data?.hasMore) && <nav className="pagination" aria-label={t('Member pages')}>
@@ -134,9 +171,9 @@ export function Members() {
     {editing !== undefined && <MemberEditor member={editing} onClose={() => setEditing(undefined)} refresh={() => {
       setEditing(undefined)
       source.reload()
-    }} onSaved={(record) => {
-      if (editing === null) {
-        setEnrolled(record)
+    }} onSaved={({ member: record, temporary_password }) => {
+      if (temporary_password) {
+        setCredentials({ member_id: record.member_id, temporary_password })
         setFilter('')
         setPage(1)
       } else {
@@ -145,5 +182,30 @@ export function Members() {
       setEditing(undefined)
       source.reload()
     }} />}
+    {resetting && <Modal title={t('Reset password')} busy={resetBusy} onClose={() => setResetting(undefined)}>
+      <div className="form-grid">
+        <strong>{resetting.name} · {resetting.member_id}</strong>
+        <p>{t('This signs the member out and issues a new temporary password.')}</p>
+        {resetError && <Notice error>{resetError}</Notice>}
+      </div>
+      <div className="actions"><button type="button" className="button primary" disabled={resetBusy} onClick={() => void resetPassword()}>
+        {resetBusy ? t('Saving…') : t('Reset password')}
+      </button></div>
+    </Modal>}
+    {deleting && <Modal title={t('Delete member?')} busy={deleteBusy} onClose={() => setDeleting(undefined)}>
+      <div className="form-grid">
+        <strong>{deleting.name} · {deleting.member_id}</strong>
+        <p>{t('This permanently deletes the member’s name, contact details, and membership record.')}</p>
+        {deleteError && <Notice error>{deleteError}</Notice>}
+      </div>
+      <div className="actions">
+        <button type="button" className="button" autoFocus disabled={deleteBusy} onClick={() => setDeleting(undefined)}>{t('Keep member')}</button>
+        <button type="button" className="button primary" disabled={deleteBusy} onClick={() => void deleteMember()}>{t(deleteBusy ? 'Deleting…' : 'Delete member')}</button>
+      </div>
+    </Modal>}
+    {credentials && <SignInDetailsDialog title={t('Member sign-in details')}
+      description={t('Share these details privately. The member must choose a new password at sign-in.')}
+      identityLabel={t('Member ID')} identity={credentials.member_id} passwordLabel={t('Temporary password')}
+      password={credentials.temporary_password} onClose={() => setCredentials(undefined)} />}
   </>
 }

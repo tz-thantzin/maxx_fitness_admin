@@ -1,5 +1,7 @@
+import { ClipboardCopy } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useLocale } from '../locales/locale'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 export function Notice({ children, error = false }: { children: ReactNode; error?: boolean }) {
@@ -33,4 +35,38 @@ export function Modal({ title, busy = false, onClose, children }: {
     <div className="modal-heading"><h2 id="modal-title">{title}</h2><button className="text-link" disabled={busy} onClick={onClose}>{t('Close')}</button></div>
     {children}
   </dialog>
+}
+
+export function SignInDetailsDialog({ title, description, identityLabel, identity, passwordLabel, password, onClose }: {
+  title: string; description: string; identityLabel: string; identity: string
+  passwordLabel: string; password: string; onClose: () => void
+}) {
+  const { t } = useLocale()
+  const [copied, setCopied] = useState<boolean>()
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(`${identityLabel}: ${identity}\n${passwordLabel}: ${password}`)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return <Modal title={title} onClose={onClose}>
+    <div className="form-grid">
+      <p>{description}</p>
+      <label>{identityLabel}<input readOnly value={identity} /></label>
+      <label>{passwordLabel}<input readOnly value={password} autoComplete="off" /></label>
+      {copied !== undefined && <Notice>{t(copied ? 'Credentials copied.' : 'Copy the sign-in details from the fields above.')}</Notice>}
+    </div>
+    <div className="actions"><button className="button primary" type="button" onClick={() => void copy()}>
+      <ClipboardCopy size={16} aria-hidden="true" /> {t('Copy sign-in details')}
+    </button></div>
+  </Modal>
+}
+
+export function IconAction({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+  return <button type="button" className="icon-action" title={label} aria-label={label} onClick={onClick}>
+    <Icon size={16} aria-hidden="true" />
+  </button>
 }

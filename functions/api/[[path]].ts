@@ -12,7 +12,7 @@ export async function onRequest({ request, env }: Context) {
   if (origin !== null && origin !== url.origin) {
     return reply(403, 'ORIGIN_DENIED', 'This request came from an unapproved origin.')
   }
-  if (!/^\/api\/v1\/(admin\/[^/]+|auth\/(session|signin|signout))(?:\/|$)/.test(url.pathname)) {
+  if (!/^\/api\/v1\/(admin\/[^/]+|auth\/(session|signin|signout|staff\/password\/change))(?:\/|$)/.test(url.pathname)) {
     return reply(404, 'NOT_FOUND', 'The requested record was not found.')
   }
 

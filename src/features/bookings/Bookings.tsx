@@ -3,23 +3,34 @@ import { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { messageOf } from '../../lib/api/client'
 import { staffApi } from '../../lib/api/staff'
-import type { Booking } from '../../lib/api/types'
+import type { StaffBooking } from '../../lib/api/types'
 import { useResource } from '../../lib/useResource'
 import { offsetDate, today, useYangonLabels } from '../../lib/yangon'
 import { LoadError, Modal, Notice, Status } from '../../lib/ui'
 
-export function BookingTable({ bookings, search = '' }: { bookings: Booking[]; search?: string }) {
+export function BookingTable({ bookings, search = '' }: { bookings: StaffBooking[]; search?: string }) {
   const { t } = useLocale()
   const { dayLabel, timeLabel } = useYangonLabels()
   return <div className="table-wrap"><table>
-    <thead><tr><th>{t('Trainer')}</th><th>{t('Date')}</th><th>{t('Time (Yangon)')}</th><th>{t('Status')}</th><th><span className="sr-only">{t('Actions')}</span></th></tr></thead>
-    <tbody>{bookings.map((booking) => <tr key={booking.id}>
-      <th scope="row">{booking.trainer_name}</th>
-      <td data-label={t('Date')}>{dayLabel(booking.starts_at)}</td>
-      <td data-label={t('Time')}>{timeLabel(booking.starts_at)}–{timeLabel(booking.ends_at)}</td>
-      <td data-label={t('Status')}><Status>{booking.status}</Status></td>
-      <td><Link className="text-link" to={`/bookings/${booking.id}${search}`} aria-label={t('View {name} booking at {time} on {date}', { name: booking.trainer_name, time: timeLabel(booking.starts_at), date: dayLabel(booking.starts_at) })}>{t('View')}</Link></td>
-    </tr>)}</tbody>
+    <thead><tr><th>{t('Trainer')}</th><th>{t('Member')}</th><th>{t('Date')}</th><th>{t('Time (Yangon)')}</th><th>{t('Status')}</th><th><span className="sr-only">{t('Actions')}</span></th></tr></thead>
+    <tbody>{bookings.map((booking) => {
+      const member = booking.member
+      return <tr key={booking.id}>
+        <th scope="row">{booking.trainer_name}</th>
+        <td className="booking-member" data-label={t('Member')}>
+          {member ? <>
+            <strong>{member.name}</strong>
+            <span className="member-id">{member.member_id}</span>
+            {member.phone && <span className="booking-member-contact" dir="ltr">{member.phone}</span>}
+            {member.email && <span className="booking-member-contact" dir="ltr">{member.email}</span>}
+          </> : <span className="muted">{t('Member details unavailable')}</span>}
+        </td>
+        <td data-label={t('Date')}>{dayLabel(booking.starts_at)}</td>
+        <td data-label={t('Time')}>{timeLabel(booking.starts_at)}–{timeLabel(booking.ends_at)}</td>
+        <td data-label={t('Status')}><Status>{booking.status}</Status></td>
+        <td><Link className="text-link" to={`/bookings/${booking.id}${search}`} aria-label={t('View {name} booking at {time} on {date}', { name: member?.name ?? booking.trainer_name, time: timeLabel(booking.starts_at), date: dayLabel(booking.starts_at) })}>{t('View')}</Link></td>
+      </tr>
+    })}</tbody>
   </table></div>
 }
 

@@ -4,11 +4,11 @@ React, TypeScript, Tailwind CSS, and Vite. Staff can enroll members, issue Membe
 
 ## Development
 
-Use Node 22.12+ and run `npm ci`, then `npm run dev`. Vite serves the console at `http://127.0.0.1:5174`. Copy `.env.example` to `.env.local` to change the API URL. Run the shared backend in the public checkout on port 8788. Use `127.0.0.1` for both apps so the browser can send the host-scoped session cookie.
+Run `nvm use` to select this project’s Node version, then run `npm ci`, then `npm run dev`. Vite serves the console at `http://127.0.0.1:5174`. Vite forwards same-origin `/api` requests to the shared backend on port 8788. Run the backend from the public checkout. Set `VITE_API_BASE_URL` only when you need to override the default proxy.
 
 Run `npm run lint`, `npm run typecheck`, and `npm run build` from this directory. [Shared API contract](https://github.com/tz-thantzin/maxx_fitness_web/blob/main/API.md).
 
-Staff sign in with their email and password. Enroll members under Members and share their pending-activation Member ID. Members set passwords using a code sent to their registered email or phone. The backend provisions trusted staff roles in Supabase. See the public project's README for the bootstrap command. Trainer uploads are resized to at most 1000 px on the longest side and compressed at JPEG quality 0.5 before upload. The output file size depends on the source image.
+Staff sign in with their username and password. Owners and admins can create staff accounts, and all staff can change their own password from My account. Enroll members under Members and share the Member ID and temporary password shown in the dialog. The member chooses a permanent password on first sign-in. Reset password issues a fresh temporary password and signs the member out. Owners and admins can delete members and trainers after their upcoming bookings are cancelled. Trainer uploads are resized to at most 1000 px on the longest side and compressed at JPEG quality 0.5 before upload.
 
 ## Cloudflare Pages
 

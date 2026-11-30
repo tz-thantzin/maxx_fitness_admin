@@ -1,13 +1,13 @@
 import { useLocale } from '../../locales/locale'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { messageOf } from '../../lib/api/client'
 import { staffApi } from '../../lib/api/staff'
 import type { StaffTrainer } from '../../lib/api/types'
 import { useYangonLabels } from '../../lib/yangon'
 import { useResource } from '../../lib/useResource'
-import { LoadError, Modal, Notice, Status } from '../../lib/ui'
+import { IconAction, LoadError, Modal, Notice, Status } from '../../lib/ui'
 import { compressPhoto, validatePhoto } from './photo'
 
 function TrainerPhoto({ src, name, preview = false }: { src?: string | null; name: string; preview?: boolean }) {
@@ -107,12 +107,32 @@ function TrainerEditor({ trainer, onClose, onSaved }: {
   </Modal>
 }
 
-export function Trainers() {
+export function Trainers({ canDelete }: { canDelete: boolean }) {
   const { t } = useLocale()
   const { number } = useYangonLabels()
   const source = useResource(staffApi.trainers)
   const [editing, setEditing] = useState<StaffTrainer | null>()
   const [message, setMessage] = useState('')
+  const [deleting, setDeleting] = useState<StaffTrainer>()
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  async function deleteTrainer() {
+    if (!deleting || deleteBusy) return
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await staffApi.deleteTrainer(deleting.id)
+      setMessage(t('{name} was deleted.', { name: deleting.name }))
+      setDeleting(undefined)
+      source.reload()
+    } catch (failure) {
+      setDeleteError(messageOf(failure))
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
   return <>
     <div className="page-heading"><div><h1>{t('Trainers')}</h1><p>{t('Manage trainer profiles and public visibility.')}</p></div>
       <button className="button primary" onClick={() => { setMessage(''); setEditing(null) }}><Plus size={16} /> {t('Add trainer')}</button>
@@ -128,7 +148,14 @@ export function Trainers() {
         <td data-label={t('Specialties')}>{trainer.specialties.join(', ') || '—'}</td>
         <td data-label={t('Default spots')}>{number(trainer.default_capacity)}</td>
         <td data-label={t('Status')}><Status>{trainer.active ? 'Active' : 'Inactive'}</Status></td>
-        <td><button className="text-link" aria-label={t('Edit {name}', { name: trainer.name })} onClick={() => { setMessage(''); setEditing(trainer) }}>{t('Edit')}</button></td>
+        <td><div className="row-actions">
+          <IconAction icon={Pencil} label={t('Edit {name}', { name: trainer.name })} onClick={() => { setMessage(''); setEditing(trainer) }} />
+          {canDelete && <IconAction icon={Trash2} label={t('Delete trainer {name}', { name: trainer.name })} onClick={() => {
+            setMessage('')
+            setDeleteError('')
+            setDeleting(trainer)
+          }} />}
+        </div></td>
       </tr>)}</tbody>
     </table></div>}
     {editing !== undefined && <TrainerEditor trainer={editing} onClose={() => setEditing(undefined)} onSaved={(trainer) => {
@@ -136,5 +163,16 @@ export function Trainers() {
       setMessage(t('{name} was saved.', { name: trainer.name }))
       source.reload()
     }} />}
+    {deleting && <Modal title={t('Delete trainer?')} busy={deleteBusy} onClose={() => setDeleting(undefined)}>
+      <div className="form-grid">
+        <strong>{deleting.name}</strong>
+        <p>{t('The trainer will be removed from the directory and schedule. Past bookings will keep the trainer’s name.')}</p>
+        {deleteError && <Notice error>{deleteError}</Notice>}
+      </div>
+      <div className="actions">
+        <button type="button" className="button" autoFocus disabled={deleteBusy} onClick={() => setDeleting(undefined)}>{t('Keep trainer')}</button>
+        <button type="button" className="button primary" disabled={deleteBusy} onClick={() => void deleteTrainer()}>{t(deleteBusy ? 'Deleting…' : 'Delete trainer')}</button>
+      </div>
+    </Modal>}
   </>
 }
